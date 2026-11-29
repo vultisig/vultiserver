@@ -91,13 +91,8 @@ func (t *DKLSTssService) ProcessDKLSKeysign(req types.KeysignRequest) (map[strin
 	}
 
 	publicKey := req.PublicKey
-	var mldsaLevel mldsaSession.SecurityLevel
 	if req.Mldsa {
 		publicKey = localStateAccessor.Vault.PublicKeyMldsa44
-		mldsaLevel, err = mldsaLevelForPublicKey(publicKey)
-		if err != nil {
-			return nil, err
-		}
 	} else if !req.IsECDSA {
 		publicKey = localStateAccessor.Vault.PublicKeyEddsa
 	}
@@ -119,7 +114,7 @@ func (t *DKLSTssService) ProcessDKLSKeysign(req types.KeysignRequest) (map[strin
 	}
 	// start to do keysign
 	for _, msg := range req.Messages {
-		sig, err := t.keysignWithRetry(req.SessionID, req.HexEncryptionKey, publicKey, !req.IsECDSA, msg, req.DerivePath, localPartyID, partiesJoined, req.Mldsa, mldsaLevel)
+		sig, err := t.keysignWithRetry(req.SessionID, req.HexEncryptionKey, publicKey, !req.IsECDSA, msg, req.DerivePath, localPartyID, partiesJoined, req.Mldsa)
 		if err != nil {
 			var banErr *abortAndBanPartyError
 			if errors.As(err, &banErr) {
@@ -150,7 +145,7 @@ func (t *DKLSTssService) keysignWithRetry(sessionID string,
 	derivePath string,
 	localPartyID string,
 	keysignCommittee []string,
-	isMldsa bool, level mldsaSession.SecurityLevel) (*tss.KeysignResponse, error) {
+	isMldsa bool) (*tss.KeysignResponse, error) {
 	for i := range 3 {
 		keysignResult, err := t.keysign(sessionID,
 			hexEncryptionKey,
@@ -159,7 +154,7 @@ func (t *DKLSTssService) keysignWithRetry(sessionID string,
 			message,
 			derivePath,
 			localPartyID,
-			keysignCommittee, i, isMldsa, level)
+			keysignCommittee, i, isMldsa)
 		if err != nil {
 			var banErr *abortAndBanPartyError
 			if errors.As(err, &banErr) {
@@ -193,7 +188,7 @@ func (t *DKLSTssService) keysign(sessionID string,
 	localPartyID string,
 	keysignCommittee []string,
 	attempt int,
-	isMldsa bool, level mldsaSession.SecurityLevel) (*tss.KeysignResponse, error) {
+	isMldsa bool) (*tss.KeysignResponse, error) {
 	if publicKey == "" {
 		return nil, fmt.Errorf("public key is empty")
 	}
@@ -239,6 +234,13 @@ func (t *DKLSTssService) keysign(sessionID string,
 			t.logger.Error("failed to free keyshare", "error", err)
 		}
 	}()
+	var level mldsaSession.SecurityLevel
+	if isMldsa {
+		level, err = mldsaLevelForKeyshare(mpcWrapper, keyshareHandle)
+		if err != nil {
+			return nil, err
+		}
+	}
 	md5Hash := md5.Sum([]byte(message))
 	messageID := hex.EncodeToString(md5Hash[:])
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)

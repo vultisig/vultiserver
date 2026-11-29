@@ -1,7 +1,6 @@
 package service
 
 import (
-	"encoding/hex"
 	"fmt"
 
 	mldsaSession "github.com/vultisig/go-wrappers/mldsa"
@@ -19,17 +18,24 @@ var mldsaLevelByPublicKeySize = map[int]mldsaSession.SecurityLevel{
 	2592: mldsaSession.MlDsa87,
 }
 
-// mldsaLevelForPublicKey returns the ML-DSA level of an existing key share,
-// derived from its hex public key. A key share only signs at the level it was
-// generated with, so vaults created before ML-DSA-65 keep signing at 44.
-func mldsaLevelForPublicKey(publicKeyHex string) (mldsaSession.SecurityLevel, error) {
-	publicKey, err := hex.DecodeString(publicKeyHex)
-	if err != nil {
-		return 0, fmt.Errorf("invalid MLDSA public key: %w", err)
-	}
+// mldsaLevelForPublicKey returns the ML-DSA level of a raw public key.
+func mldsaLevelForPublicKey(publicKey []byte) (mldsaSession.SecurityLevel, error) {
 	level, ok := mldsaLevelByPublicKeySize[len(publicKey)]
 	if !ok {
 		return 0, fmt.Errorf("unsupported MLDSA public key size: %d bytes", len(publicKey))
 	}
 	return level, nil
+}
+
+// mldsaLevelForKeyshare returns the ML-DSA level a key share signs at. A key
+// share only signs at the level it was generated with, so vaults created
+// before ML-DSA-65 keep signing at 44. The level comes from the key share's
+// own public key: the vault's stored ML-DSA identifier is the raw key for
+// POST /mldsa vaults but SHA256(raw key) for batch keygen and import vaults.
+func mldsaLevelForKeyshare(w MPCKeyshareWrapper, share Handle) (mldsaSession.SecurityLevel, error) {
+	publicKey, err := w.KeysharePublicKey(share)
+	if err != nil {
+		return 0, fmt.Errorf("failed to read MLDSA keyshare public key: %w", err)
+	}
+	return mldsaLevelForPublicKey(publicKey)
 }

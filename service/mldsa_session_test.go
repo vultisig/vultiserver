@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"strings"
@@ -125,11 +126,7 @@ func runMldsaKeygen(t *testing.T, clientLevel, serverLevel mldsaSession.Security
 func signMldsa(t *testing.T, shares []Handle, clientLevel mldsaSession.SecurityLevel, message []byte) []byte {
 	t.Helper()
 	w := NewMPCWrapperImp(true, true)
-	publicKey, err := w.KeysharePublicKey(shares[1])
-	if err != nil {
-		t.Fatalf("server public key: %v", err)
-	}
-	serverLevel, err := mldsaLevelForPublicKey(hex.EncodeToString(publicKey))
+	serverLevel, err := mldsaLevelForKeyshare(w, shares[1])
 	if err != nil {
 		t.Fatalf("server level: %v", err)
 	}
@@ -203,5 +200,67 @@ func TestMldsa44VaultStillSigns(t *testing.T) {
 	sig := signMldsa(t, shares, mldsaSession.MlDsa44, make([]byte, 32))
 	if len(sig) != 2420 {
 		t.Fatalf("got %d-byte signature, want 2420 (ML-DSA-44)", len(sig))
+	}
+}
+
+// Batch keygen and import store SHA256(raw public key) as the vault's MLDSA
+// identifier and keyshare key, so the signing level has to come from the key
+// share itself. This runs keygen through MPCKeygenProtocol, reloads the stored
+// keyshares, and signs with them.
+func TestMldsa65BatchVaultSigns(t *testing.T) {
+	w := NewMPCWrapperImp(true, true)
+	setup, err := w.KeygenSetupMsgNew(mldsaSession.MlDsa65, 2, nil, mldsaTestPartyIDs())
+	if err != nil {
+		t.Fatalf("keygen setup: %v", err)
+	}
+	protocols := make(map[string]*MPCKeygenProtocol, len(mldsaTestParties))
+	for _, id := range mldsaTestParties {
+		p, err := NewMPCKeygenProtocol("mldsa", "p-mldsa", setup, id, true, true)
+		if err != nil {
+			t.Fatalf("%s batch protocol: %v", id, err)
+		}
+		defer func() { _ = p.Free() }()
+		protocols[id] = p
+	}
+	for round := 0; !protocols[mldsaTestClient].IsFinished() || !protocols[mldsaTestServer].IsFinished(); round++ {
+		if round > 1000 {
+			t.Fatal("batch keygen did not finish")
+		}
+		for _, id := range mldsaTestParties {
+			msgs, err := protocols[id].DrainOutbound(mldsaTestParties)
+			if err != nil {
+				t.Fatalf("%s drain: %v", id, err)
+			}
+			for _, msg := range msgs {
+				if _, err := protocols[msg.To].ProcessInbound(id, msg.Body); err != nil {
+					t.Fatalf("%s inbound: %v", msg.To, err)
+				}
+			}
+		}
+	}
+
+	shares := make([]Handle, 0, len(mldsaTestParties))
+	for _, id := range mldsaTestParties {
+		result, err := protocols[id].Result()
+		if err != nil {
+			t.Fatalf("%s result: %v", id, err)
+		}
+		if len(result.PublicKey) != 64 {
+			t.Fatalf("%s: stored MLDSA identifier is %d hex chars, want a 32-byte SHA-256 digest", id, len(result.PublicKey))
+		}
+		keyshare, err := base64.StdEncoding.DecodeString(result.Keyshare)
+		if err != nil {
+			t.Fatalf("%s keyshare: %v", id, err)
+		}
+		share, err := w.KeyshareFromBytes(keyshare)
+		if err != nil {
+			t.Fatalf("%s keyshare from bytes: %v", id, err)
+		}
+		shares = append(shares, share)
+	}
+
+	sig := signMldsa(t, shares, mldsaSession.MlDsa65, make([]byte, 32))
+	if len(sig) != 3309 {
+		t.Fatalf("got %d-byte signature, want 3309 (ML-DSA-65)", len(sig))
 	}
 }

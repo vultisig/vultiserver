@@ -1,7 +1,6 @@
 package service
 
 import (
-	"strings"
 	"testing"
 
 	mldsaSession "github.com/vultisig/go-wrappers/mldsa"
@@ -18,12 +17,13 @@ func TestMldsaLevelForPublicKey(t *testing.T) {
 		{name: "ML-DSA-65", size: 1952, want: mldsaSession.MlDsa65},
 		{name: "ML-DSA-87", size: 2592, want: mldsaSession.MlDsa87},
 		{name: "empty", size: 0, wantErr: true},
+		{name: "SHA-256 digest", size: 32, wantErr: true},
 		{name: "ECDSA-sized key", size: 33, wantErr: true},
 		{name: "truncated ML-DSA-65 key", size: 1951, wantErr: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := mldsaLevelForPublicKey(strings.Repeat("ab", tc.size))
+			got, err := mldsaLevelForPublicKey(make([]byte, tc.size))
 			if tc.wantErr {
 				if err == nil {
 					t.Fatalf("expected an error, got level %d", got)
@@ -37,12 +37,6 @@ func TestMldsaLevelForPublicKey(t *testing.T) {
 				t.Fatalf("got level %d, want %d", got, tc.want)
 			}
 		})
-	}
-}
-
-func TestMldsaLevelForPublicKeyRejectsInvalidHex(t *testing.T) {
-	if _, err := mldsaLevelForPublicKey("zz"); err == nil {
-		t.Fatal("expected an error for invalid hex")
 	}
 }
 
