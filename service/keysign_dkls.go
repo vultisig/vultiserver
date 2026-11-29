@@ -91,8 +91,13 @@ func (t *DKLSTssService) ProcessDKLSKeysign(req types.KeysignRequest) (map[strin
 	}
 
 	publicKey := req.PublicKey
+	var mldsaLevel mldsaSession.SecurityLevel
 	if req.Mldsa {
 		publicKey = localStateAccessor.Vault.PublicKeyMldsa44
+		mldsaLevel, err = mldsaLevelForPublicKey(publicKey)
+		if err != nil {
+			return nil, err
+		}
 	} else if !req.IsECDSA {
 		publicKey = localStateAccessor.Vault.PublicKeyEddsa
 	}
@@ -114,7 +119,7 @@ func (t *DKLSTssService) ProcessDKLSKeysign(req types.KeysignRequest) (map[strin
 	}
 	// start to do keysign
 	for _, msg := range req.Messages {
-		sig, err := t.keysignWithRetry(req.SessionID, req.HexEncryptionKey, publicKey, !req.IsECDSA, msg, req.DerivePath, localPartyID, partiesJoined, req.Mldsa, mldsaSession.MlDsa44)
+		sig, err := t.keysignWithRetry(req.SessionID, req.HexEncryptionKey, publicKey, !req.IsECDSA, msg, req.DerivePath, localPartyID, partiesJoined, req.Mldsa, mldsaLevel)
 		if err != nil {
 			var banErr *abortAndBanPartyError
 			if errors.As(err, &banErr) {
