@@ -121,8 +121,9 @@ func runMldsaKeygen(t *testing.T, clientLevel, serverLevel mldsaSession.Security
 }
 
 // signMldsa signs as both parties, with the server choosing its level from
-// the key share's public key. Like the server's keysignWithRetry, it retries
-// because a threshold ML-DSA attempt can abort and needs a fresh session.
+// the key share's public key. About a third of threshold ML-DSA attempts end
+// in reject sampling and need a fresh session, so it retries as often as the
+// go-wrappers sign tests do.
 func signMldsa(t *testing.T, shares []Handle, clientLevel mldsaSession.SecurityLevel, message []byte) []byte {
 	t.Helper()
 	w := NewMPCWrapperImp(true, true)
@@ -139,7 +140,7 @@ func signMldsa(t *testing.T, shares []Handle, clientLevel mldsaSession.SecurityL
 		mldsaTestServer: serverLevel,
 	}
 	var lastErr error
-	for range 5 {
+	for range 25 {
 		setup, err := w.SignSetupMsgNew(clientLevel, keyID, []byte("m"), message, mldsaTestPartyIDs())
 		if err != nil {
 			t.Fatalf("sign setup: %v", err)
@@ -203,11 +204,11 @@ func TestMldsa44VaultStillSigns(t *testing.T) {
 	}
 }
 
-// Batch keygen and import store SHA256(raw public key) as the vault's MLDSA
-// identifier and keyshare key, so the signing level has to come from the key
-// share itself. This runs keygen through MPCKeygenProtocol, reloads the stored
-// keyshares, and signs with them.
-func TestMldsa65BatchVaultSigns(t *testing.T) {
+// runMldsaBatchKeygen runs ML-DSA keygen through MPCKeygenProtocol, the path
+// batch keygen uses, and returns each party's PhaseResult in party order: the
+// identifier and keyshare that get stored in the vault.
+func runMldsaBatchKeygen(t *testing.T) []*PhaseResult {
+	t.Helper()
 	w := NewMPCWrapperImp(true, true)
 	setup, err := w.KeygenSetupMsgNew(mldsaSession.MlDsa65, 2, nil, mldsaTestPartyIDs())
 	if err != nil {
@@ -219,7 +220,7 @@ func TestMldsa65BatchVaultSigns(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s batch protocol: %v", id, err)
 		}
-		defer func() { _ = p.Free() }()
+		t.Cleanup(func() { _ = p.Free() })
 		protocols[id] = p
 	}
 	for round := 0; !protocols[mldsaTestClient].IsFinished() || !protocols[mldsaTestServer].IsFinished(); round++ {
@@ -239,7 +240,7 @@ func TestMldsa65BatchVaultSigns(t *testing.T) {
 		}
 	}
 
-	shares := make([]Handle, 0, len(mldsaTestParties))
+	results := make([]*PhaseResult, 0, len(mldsaTestParties))
 	for _, id := range mldsaTestParties {
 		result, err := protocols[id].Result()
 		if err != nil {
@@ -248,15 +249,34 @@ func TestMldsa65BatchVaultSigns(t *testing.T) {
 		if len(result.PublicKey) != 64 {
 			t.Fatalf("%s: stored MLDSA identifier is %d hex chars, want a 32-byte SHA-256 digest", id, len(result.PublicKey))
 		}
-		keyshare, err := base64.StdEncoding.DecodeString(result.Keyshare)
-		if err != nil {
-			t.Fatalf("%s keyshare: %v", id, err)
-		}
-		share, err := w.KeyshareFromBytes(keyshare)
-		if err != nil {
-			t.Fatalf("%s keyshare from bytes: %v", id, err)
-		}
-		shares = append(shares, share)
+		results = append(results, result)
+	}
+	return results
+}
+
+// mldsaKeyshareFromStored loads a keyshare as stored in the vault (base64).
+func mldsaKeyshareFromStored(t *testing.T, stored string) Handle {
+	t.Helper()
+	keyshare, err := base64.StdEncoding.DecodeString(stored)
+	if err != nil {
+		t.Fatalf("decode keyshare: %v", err)
+	}
+	share, err := NewMPCWrapperImp(true, true).KeyshareFromBytes(keyshare)
+	if err != nil {
+		t.Fatalf("keyshare from bytes: %v", err)
+	}
+	return share
+}
+
+// Batch keygen and import store SHA256(raw public key) as the vault's MLDSA
+// identifier and keyshare key, so the signing level has to come from the key
+// share itself. This runs keygen through MPCKeygenProtocol, reloads the stored
+// keyshares, and signs with them.
+func TestMldsa65BatchVaultSigns(t *testing.T) {
+	results := runMldsaBatchKeygen(t)
+	shares := make([]Handle, 0, len(results))
+	for _, result := range results {
+		shares = append(shares, mldsaKeyshareFromStored(t, result.Keyshare))
 	}
 
 	sig := signMldsa(t, shares, mldsaSession.MlDsa65, make([]byte, 32))
