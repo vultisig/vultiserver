@@ -88,13 +88,13 @@ func (t *DKLSTssService) ProceeDKLSKeygen(req types.VaultCreateRequest) (string,
 		return "", "", fmt.Errorf("failed to wait for session start: %w", err)
 	}
 	// create ECDSA key
-	publicKeyECDSA, chainCodeECDSA, err := t.keygenWithRetry(req.SessionID, req.HexEncryptionKey, req.LocalPartyId, false, partiesJoined, false, mldsaSession.MlDsa44)
+	publicKeyECDSA, chainCodeECDSA, err := t.keygenWithRetry(req.SessionID, req.HexEncryptionKey, req.LocalPartyId, false, partiesJoined, false, mldsaKeygenLevel)
 	if err != nil {
 		return "", "", fmt.Errorf("failed to keygen ECDSA: %w", err)
 	}
 	time.Sleep(500 * time.Millisecond)
 	// create EdDSA key
-	publicKeyEdDSA, _, err := t.keygenWithRetry(req.SessionID, req.HexEncryptionKey, req.LocalPartyId, true, partiesJoined, false, mldsaSession.MlDsa44)
+	publicKeyEdDSA, _, err := t.keygenWithRetry(req.SessionID, req.HexEncryptionKey, req.LocalPartyId, true, partiesJoined, false, mldsaKeygenLevel)
 	if err != nil {
 		return "", "", fmt.Errorf("failed to keygen EdDSA: %w", err)
 	}
@@ -539,7 +539,7 @@ func (t *DKLSTssService) ProcessCreateMldsa(req types.CreateMldsaRequest) error 
 
 	// isEdDSA=true skips chain-code retrieval (MLDSA has none);
 	// isMldsa=true routes to the MLDSA wrapper — consistent with ProceeDKLSKeygen
-	mldsaPublicKey, _, err := t.keygenWithRetry(req.SessionID, req.HexEncryptionKey, localPartyID, true, partiesJoined, true, mldsaSession.MlDsa44)
+	mldsaPublicKey, _, err := t.keygenWithRetry(req.SessionID, req.HexEncryptionKey, localPartyID, true, partiesJoined, true, mldsaKeygenLevel)
 	if err != nil {
 		return fmt.Errorf("failed to keygen MLDSA: %w", err)
 	}

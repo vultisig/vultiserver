@@ -32,7 +32,7 @@ func NewMPCKeygenProtocol(
 	wrapper := NewMPCWrapperImp(isEdDSA, isMldsa)
 	var level mldsaSession.SecurityLevel
 	if isMldsa {
-		level = mldsaSession.MlDsa44
+		level = mldsaKeygenLevel
 	}
 	handle, err := wrapper.KeygenSessionFromSetup(level, setupMsg, []byte(localPartyID))
 	if err != nil {
