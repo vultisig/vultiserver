@@ -235,7 +235,7 @@ func (t *DKLSTssService) saveResharedVault(
 		case "eddsa":
 			vault.PublicKeyEddsa = pr.PublicKey
 		case "mldsa":
-			vault.PublicKeyMldsa44 = pr.PublicKey
+			setVaultMldsaPublicKey(vault, pr.PublicKey)
 		}
 	}
 
