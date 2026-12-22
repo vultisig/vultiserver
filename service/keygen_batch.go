@@ -373,7 +373,7 @@ func (t *DKLSTssService) saveVault(
 		case "eddsa":
 			vault.PublicKeyEddsa = pr.PublicKey
 		case "mldsa":
-			vault.PublicKeyMldsa65 = pr.PublicKey
+			setVaultMldsaPublicKey(vault, pr.PublicKey)
 		}
 	}
 

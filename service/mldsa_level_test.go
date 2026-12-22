@@ -63,3 +63,11 @@ func TestVaultMldsaPublicKey(t *testing.T) {
 		}
 	}
 }
+
+func TestSetVaultMldsaPublicKey(t *testing.T) {
+	vault := &vaultType.Vault{PublicKeyMldsa44: "old"}
+	setVaultMldsaPublicKey(vault, "new")
+	if vault.PublicKeyMldsa65 != "new" || vault.PublicKeyMldsa44 != "" {
+		t.Fatalf("got mldsa65 %q, mldsa44 %q", vault.PublicKeyMldsa65, vault.PublicKeyMldsa44)
+	}
+}

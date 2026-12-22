@@ -22,6 +22,13 @@ func vaultMldsaPublicKey(vault *vaultType.Vault) string {
 	return vault.GetPublicKeyMldsa44()
 }
 
+// setVaultMldsaPublicKey records a newly generated ML-DSA-65 key, leaving the
+// legacy MLDSA44 field empty.
+func setVaultMldsaPublicKey(vault *vaultType.Vault, publicKey string) {
+	vault.PublicKeyMldsa65 = publicKey
+	vault.PublicKeyMldsa44 = ""
+}
+
 // FIPS 204 public key sizes, in bytes, for each ML-DSA parameter set.
 var mldsaLevelByPublicKeySize = map[int]mldsaSession.SecurityLevel{
 	1312: mldsaSession.MlDsa44,

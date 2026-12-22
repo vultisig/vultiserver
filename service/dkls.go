@@ -567,7 +567,7 @@ func (t *DKLSTssService) ProcessCreateMldsa(req types.CreateMldsaRequest) error 
 		PublicKey: mldsaPublicKey,
 		Keyshare:  mldsaKeyShare,
 	})
-	vault.PublicKeyMldsa65 = mldsaPublicKey
+	setVaultMldsaPublicKey(vault, mldsaPublicKey)
 
 	return t.backup.SaveVaultAndScheduleEmail(vault, req.EncryptionPassword, req.Email)
 }
