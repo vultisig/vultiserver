@@ -3,6 +3,7 @@ package service
 import (
 	"fmt"
 
+	vaultType "github.com/vultisig/commondata/go/vultisig/vault/v1"
 	mldsaSession "github.com/vultisig/go-wrappers/mldsa"
 )
 
@@ -10,6 +11,16 @@ import (
 // The joining party has to pass the level that the initiator encoded in the
 // setup message, so it must match the clients (vultisig-sdk mldsaLevel).
 const mldsaKeygenLevel = mldsaSession.MlDsa65
+
+// vaultMldsaPublicKey returns the vault's ML-DSA identifier. New keys are
+// stored in the MLDSA65 field. The MLDSA44 field holds keys of older vaults,
+// including ML-DSA-65 keys generated before the MLDSA65 field existed.
+func vaultMldsaPublicKey(vault *vaultType.Vault) string {
+	if vault.GetPublicKeyMldsa65() != "" {
+		return vault.GetPublicKeyMldsa65()
+	}
+	return vault.GetPublicKeyMldsa44()
+}
 
 // FIPS 204 public key sizes, in bytes, for each ML-DSA parameter set.
 var mldsaLevelByPublicKeySize = map[int]mldsaSession.SecurityLevel{

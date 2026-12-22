@@ -157,7 +157,7 @@ func protocolPublicKey(vault *vaultType.Vault, protocol string) string {
 	case "eddsa":
 		return vault.PublicKeyEddsa
 	case "mldsa":
-		return vault.PublicKeyMldsa44
+		return vaultMldsaPublicKey(vault)
 	default:
 		return ""
 	}
@@ -373,7 +373,7 @@ func (t *DKLSTssService) saveVault(
 		case "eddsa":
 			vault.PublicKeyEddsa = pr.PublicKey
 		case "mldsa":
-			vault.PublicKeyMldsa44 = pr.PublicKey
+			vault.PublicKeyMldsa65 = pr.PublicKey
 		}
 	}
 

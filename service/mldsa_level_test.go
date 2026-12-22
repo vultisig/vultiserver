@@ -3,6 +3,7 @@ package service
 import (
 	"testing"
 
+	vaultType "github.com/vultisig/commondata/go/vultisig/vault/v1"
 	mldsaSession "github.com/vultisig/go-wrappers/mldsa"
 )
 
@@ -43,5 +44,22 @@ func TestMldsaLevelForPublicKey(t *testing.T) {
 func TestMldsaKeygenLevelIsMlDsa65(t *testing.T) {
 	if mldsaKeygenLevel != mldsaSession.MlDsa65 {
 		t.Fatalf("new MLDSA keys must use ML-DSA-65, got %d", mldsaKeygenLevel)
+	}
+}
+
+func TestVaultMldsaPublicKey(t *testing.T) {
+	cases := []struct {
+		vault *vaultType.Vault
+		want  string
+	}{
+		{vault: &vaultType.Vault{}, want: ""},
+		{vault: &vaultType.Vault{PublicKeyMldsa44: "old"}, want: "old"},
+		{vault: &vaultType.Vault{PublicKeyMldsa65: "new"}, want: "new"},
+		{vault: &vaultType.Vault{PublicKeyMldsa44: "old", PublicKeyMldsa65: "new"}, want: "new"},
+	}
+	for _, tc := range cases {
+		if got := vaultMldsaPublicKey(tc.vault); got != tc.want {
+			t.Fatalf("got %q, want %q", got, tc.want)
+		}
 	}
 }
