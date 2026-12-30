@@ -16,6 +16,13 @@ import (
 	"github.com/vultisig/vultiserver/relay"
 )
 
+func leftPadWithZeros(input string, length int) string {
+	if len(input) >= length {
+		return input
+	}
+	return strings.Repeat("0", length-len(input)) + input
+}
+
 func rightPadWithZeros(input string, length int) string {
 	if len(input) >= length {
 		return input
@@ -63,7 +70,10 @@ func (t *DKLSTssService) ProceeMigration(vault *vaultType.Vault,
 	if err != nil {
 		return fmt.Errorf("failed to get local UI EdDSA: %w", err)
 	}
-	localUIEcdsa = rightPadWithZeros(localUIEcdsa, 64)
+	// Both values come without their most significant zero bytes. The ECDSA value is
+	// big-endian, so they belong at the start. The EdDSA value is little-endian, so
+	// they belong at the end.
+	localUIEcdsa = leftPadWithZeros(localUIEcdsa, 64)
 	localUIEddsa = rightPadWithZeros(localUIEddsa, 64)
 	localPartyId := vault.LocalPartyId
 	// Let's register session here
